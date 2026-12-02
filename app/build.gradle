@@ -1,0 +1,16 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ro.studenttravel.jobwatch'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'ro.studenttravel.jobwatch'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+}
