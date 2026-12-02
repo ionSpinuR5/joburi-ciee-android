@@ -87,7 +87,11 @@ final class SheetReader {
             }
         }
         if (gid == null || !gid.matches("\\d+")) gid = "0";
-        String exportUrl = "https://docs.google.com/spreadsheets/d/" + id + "/export?format=csv&gid=" + gid;
+        // The legacy export endpoint may return a cookie-consent HTML page even for a
+        // public sheet. The Visualization endpoint returns CSV; headers=0 is needed
+        // here because the sheet contains title rows above its real column headers.
+        String exportUrl = "https://docs.google.com/spreadsheets/d/" + id
+                + "/gviz/tq?tqx=out:csv&gid=" + gid + "&headers=0";
 
         HttpURLConnection connection = (HttpURLConnection) new URL(exportUrl).openConnection();
         connection.setRequestMethod("GET");

@@ -42,9 +42,9 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Notifications.ensureChannel(this);
-        scheduleDailyCheck();
         buildScreen();
         loadSavedSettings();
+        ensureDailyCheckScheduled();
         refreshLastCheck();
         requestNotificationPermissionIfNeeded();
     }
@@ -150,7 +150,7 @@ public class MainActivity extends Activity {
         if (!value.equals(oldValue)) {
             getSharedPreferences("snapshot", MODE_PRIVATE).edit().putBoolean("initialized", false).apply();
         }
-        scheduleDailyCheck();
+        ensureDailyCheckScheduled();
         status.setText("Link salvat. Verifică acum pentru a porni monitorizarea.");
         hideKeyboard();
     }
@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
         if (!value.equals(oldValue)) {
             getSharedPreferences("snapshot", MODE_PRIVATE).edit().putBoolean("initialized", false).apply();
         }
-        scheduleDailyCheck();
+        ensureDailyCheckScheduled();
     }
 
     private void finishCheckButton() {
@@ -209,16 +209,23 @@ public class MainActivity extends Activity {
         lastCheck.setText(time == 0 ? "Nicio verificare încă" : "Ultima verificare: " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(time)));
     }
 
-    private void scheduleDailyCheck() {
-        JobScheduler scheduler = (JobScheduler) getSystemService(Context.JOB_SCHEDULER_SERVICE);
-        ComponentName service = new ComponentName(this, DailyCheckJob.class);
-        JobInfo job = new JobInfo.Builder(JOB_ID, service)
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .setPeriodic(24L * 60L * 60L * 1000L, 2L * 60L * 60L * 1000L)
-                .setPersisted(true)
-                .setBackoffCriteria(30L * 60L * 1000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-                .build();
-        scheduler.schedule(job);
+    private void ensureDailyCheckScheduled() {
+        try {
+            JobScheduler scheduler = (JobScheduler) getSystemService(Context.JOB_SCHEDULER_SERVICE);
+            if (scheduler == null || scheduler.getPendingJob(JOB_ID) != null) return;
+            ComponentName service = new ComponentName(this, DailyCheckJob.class);
+            JobInfo job = new JobInfo.Builder(JOB_ID, service)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(24L * 60L * 60L * 1000L, 2L * 60L * 60L * 1000L)
+                    .setPersisted(true)
+                    .setBackoffCriteria(30L * 60L * 1000L, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                    .build();
+            if (scheduler.schedule(job) != JobScheduler.RESULT_SUCCESS) {
+                status.setText("Android nu a putut programa verificarea zilnică. Deschide aplicația și apasă «Verifică acum».");
+            }
+        } catch (RuntimeException error) {
+            if (status != null) status.setText("Verificarea automată nu a putut fi programată. Poți verifica manual din aplicație.");
+        }
     }
 
     private void requestNotificationPermissionIfNeeded() {
